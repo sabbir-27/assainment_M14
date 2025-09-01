@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../models/product.dart';
-import '../widgets/snackbar_message.dart' show showSnackBarMessage;
+import '../widgets/snackbar_message.dart';
 
 class AddNewProductScreen extends StatefulWidget {
   final Product? product;
@@ -15,13 +15,11 @@ class AddNewProductScreen extends StatefulWidget {
 
 class _AddNewProductScreenState extends State<AddNewProductScreen> {
   final _formKey = GlobalKey<FormState>();
-
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _codeController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController();
   final TextEditingController _unitPriceController = TextEditingController();
   final TextEditingController _imageController = TextEditingController();
-
   bool _isLoading = false;
 
   @override
@@ -44,37 +42,6 @@ class _AddNewProductScreenState extends State<AddNewProductScreen> {
     _unitPriceController.dispose();
     _imageController.dispose();
     super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.product == null ? 'Add Product' : 'Update Product'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              _buildTextField(_nameController, 'Product Name'),
-              _buildTextField(_codeController, 'Product Code', isNumber: true),
-              _buildTextField(_quantityController, 'Quantity', isNumber: true),
-              _buildTextField(_unitPriceController, 'Unit Price', isNumber: true),
-              _buildTextField(_imageController, 'Image URL'),
-              const SizedBox(height: 20),
-              _isLoading
-                  ? const CircularProgressIndicator()
-                  : FilledButton(
-                onPressed: _submitProduct,
-                child: Text(widget.product == null ? 'Add Product' : 'Update Product'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildTextField(TextEditingController controller, String label, {bool isNumber = false}) {
@@ -101,40 +68,33 @@ class _AddNewProductScreenState extends State<AddNewProductScreen> {
 
     setState(() => _isLoading = true);
 
-    int code = int.parse(_codeController.text.trim());
     int quantity = int.parse(_quantityController.text.trim());
     int unitPrice = int.parse(_unitPriceController.text.trim());
     int totalPrice = quantity * unitPrice;
 
-    Map<String, dynamic> productData = {
-      "ProductName": _nameController.text.trim(),
-      "ProductCode": code,
-      "Qty": quantity,
-      "UnitPrice": unitPrice,
-      "TotalPrice": totalPrice,
-      "Img": _imageController.text.trim(),
-    };
+    Product newProduct = Product(
+      id: widget.product?.id ?? '',
+      name: _nameController.text.trim(),
+      code: int.parse(_codeController.text.trim()),
+      image: _imageController.text.trim(),
+      quantity: quantity,
+      unitPrice: unitPrice,
+      totalPrice: totalPrice,
+    );
 
     try {
       Uri uri = Uri.parse('http://35.73.30.144:2008/api/v1/CreateProduct');
       final response = await http.post(
         uri,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(productData),
+        body: jsonEncode(newProduct.toJson()),
       );
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         if (decoded['status'] == 'success') {
           showSnackBarMessage(context, 'Product saved successfully');
-
-          // Return Product object
-          Product product = Product.fromJson({
-            '_id': decoded['data']['_id'] ?? '',
-            ...productData,
-          });
-
-          Navigator.pop(context, product);
+          Navigator.pop(context, newProduct);
         } else {
           showSnackBarMessage(context, decoded['data']?.toString() ?? 'Error');
         }
@@ -146,5 +106,34 @@ class _AddNewProductScreenState extends State<AddNewProductScreen> {
     }
 
     setState(() => _isLoading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.product == null ? 'Add Product' : 'Update Product')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              _buildTextField(_nameController, 'Product Name'),
+              _buildTextField(_codeController, 'Product Code', isNumber: true),
+              _buildTextField(_quantityController, 'Quantity', isNumber: true),
+              _buildTextField(_unitPriceController, 'Unit Price', isNumber: true),
+              _buildTextField(_imageController, 'Image URL'),
+              const SizedBox(height: 20),
+              _isLoading
+                  ? const CircularProgressIndicator()
+                  : FilledButton(
+                onPressed: _submitProduct,
+                child: Text(widget.product == null ? 'Add Product' : 'Update Product'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
